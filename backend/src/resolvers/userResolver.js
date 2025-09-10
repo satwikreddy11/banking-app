@@ -1,29 +1,27 @@
-import jwt from "jsonwebtoken";
 import Joi from "joi";
-import User from "../models/user.js"; // ✅ ensure .js extension if using ES modules
+import jwt from "jsonwebtoken";
+import User from "../models/User.js";
+import dotenv from "dotenv";
+dotenv.config();
 
-// Validation schema for user input
 const userSchema = Joi.object({
   name: Joi.string().min(3).required(),
   email: Joi.string().email().required(),
   password: Joi.string().min(6).required(),
 });
 
-export const userResolver = {
+const userResolvers = {
   Query: {
-    // Fetch all users
     users: async (_, __, { user }) => {
-      if (!user) throw new Error("Authentication required.");
+      if (!user) throw new Error("Authentication Required");
       try {
         return await User.find();
       } catch (err) {
         throw new Error("Error fetching users: " + err.message);
       }
     },
-
-    // Fetch single user by ID
     user: async (_, { id }, { user }) => {
-      if (!user) throw new Error("Authentication required.");
+      if (!user) throw new Error("Authentication Required");
       try {
         const foundUser = await User.findById(id);
         if (!foundUser) throw new Error("User not found");
@@ -35,14 +33,13 @@ export const userResolver = {
   },
 
   Mutation: {
-    // Create new user
     createUser: async (_, { input }) => {
       const { error } = userSchema.validate(input);
       if (error) throw new Error(error.details[0].message);
 
       try {
-        const newUser = new User(input);
-        return await newUser.save();
+        const user = new User(input);
+        return await user.save();
       } catch (err) {
         if (err.code === 11000) {
           throw new Error("Email address is already in use");
@@ -51,18 +48,12 @@ export const userResolver = {
       }
     },
 
-    // Update user profile
     updateUser: async (_, { id, input }, { user }) => {
       if (!user) throw new Error("Authentication required");
-      if (user.userId !== id) {
-        throw new Error("Unauthorized: you can only update your own profile");
-      }
+      if (user.userId !== id) throw new Error("Unauthorized: you can only update your own profile");
 
       try {
-        const updatedUser = await User.findByIdAndUpdate(id, input, {
-          new: true,
-          runValidators: true, // ✅ ensure validation applies
-        });
+        const updatedUser = await User.findByIdAndUpdate(id, input, { new: true });
         if (!updatedUser) throw new Error("User not found for update");
         return updatedUser;
       } catch (err) {
@@ -70,12 +61,9 @@ export const userResolver = {
       }
     },
 
-    // Delete user
     deleteUser: async (_, { id }, { user }) => {
-      if (!user) throw new Error("Authentication required");
-      if (user.userId !== id) {
-        throw new Error("Unauthorized: you can only delete your own profile");
-      }
+      if (!user) throw new Error("Authentication Required");
+      if (user.userId !== id) throw new Error("Unauthorized: you can only delete your own profile");
 
       try {
         const deletedUser = await User.findByIdAndDelete(id);
@@ -86,21 +74,22 @@ export const userResolver = {
       }
     },
 
-    // Login mutation
     login: async (_, { email, password }) => {
-      const existingUser = await User.findOne({ email });
-      if (!existingUser) throw new Error("Invalid credentials");
+      const user = await User.findOne({ email });
+      if (!user) throw new Error("Invalid credentials");
 
-      const isMatch = await existingUser.comparePassword(password);
+      const isMatch = await user.comparePassword(password);
       if (!isMatch) throw new Error("Invalid credentials");
 
       const token = jwt.sign(
-        { userId: existingUser.id, role: existingUser.role },
+        { userId: user.id, role: user.role },
         process.env.JWT_SECRET,
-        { expiresIn: "1h" }
+        { expiresIn: "3h" }
       );
 
-      return { token, user: existingUser };
+      return { token, user };
     },
   },
 };
+
+export default userResolvers;
