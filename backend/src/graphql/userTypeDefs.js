@@ -31,7 +31,7 @@ user(id:ID!):User
  
 extend type Mutation{
 createUser(input:CreateUserInput!):User
-updateUser(id:ID!):User
+updateUser(id:ID!, input:UpdateUserInput!):User!
 deleteUser(id:ID!):Boolean
 login(email:String!,password:String!):AuthPayload
 }
